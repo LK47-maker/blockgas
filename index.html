@@ -66,6 +66,7 @@ button.go{background:linear-gradient(#ffe14a,#f7b500);color:#111;font-size:22px;
 .in{max-width:1060px;margin:0 auto}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hd h2{margin:0;font-size:30px;font-weight:400;color:var(--yel);flex:1;line-height:1.05}
 .hd button{min-height:46px}
+body:not(.p2p) .po,body.p2p .co{display:none}
 .hint{font:15px/1.4 system-ui,sans-serif;margin:8px 0;color:#d5e0f2}
 .seg{display:flex;gap:6px;margin-bottom:9px}.seg button{flex:1 1 auto;padding:0 4px;min-height:46px;font-size:clamp(13px,3.7vw,16px);line-height:1.05}.seg button.on{background:var(--or)}
 /* Titel */
@@ -129,9 +130,9 @@ claude-share{--claude-font-family:"Lilita One",sans-serif}
 
 <div class="pg dim" id="pg-garage"><div class="in"><div class="hd"><h2>Garage</h2><button id="gBack" class="go" data-back style="min-height:46px;font-size:18px">Nehme ich</button></div><div id="gTop"><img id="gBig" alt=""><div><div id="gN"></div><div id="gD"></div><div id="gS"></div></div></div><div id="gCol"></div><div class="seg" id="gTabs"></div><div id="gGrid"></div></div></div>
 
-<div class="pg dim" id="pg-mp"><div class="box"><div class="hd"><h2>Mehrspieler</h2><button id="mpB" data-back>Zurück</button></div><label for="mpN">Dein Name</label><input type="text" id="mpN" maxlength="14" autocomplete="off"><p class="hint" id="mpSt">Verbinde …</p><button id="mpNew" class="go">Neue Runde aufmachen</button><h3>Offene Runden</h3><div id="mpL"></div><h3>Mitspieler einladen</h3><p class="hint">Teile das Spiel mit ihnen. Jeder öffnet es angemeldet in Claude auf dem eigenen Handy, dann taucht deine Runde dort in der Liste auf.</p><claude-share></claude-share></div></div>
+<div class="pg dim" id="pg-mp"><div class="box"><div class="hd"><h2>Mehrspieler</h2><button id="mpB" data-back>Zurück</button></div><label for="mpN">Dein Name</label><input type="text" id="mpN" maxlength="14" autocomplete="off"><p class="hint" id="mpSt">Verbinde …</p><button id="mpNew" class="go">Neue Runde aufmachen</button><div class="po"><h3><label for="mpC" style="margin:0;font-size:19px">Mit Code beitreten</label></h3><div style="display:flex;gap:8px"><input type="text" id="mpC" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button id="mpJ">Beitreten</button></div></div><div class="co"><h3>Offene Runden</h3><div id="mpL"></div><h3>Mitspieler einladen</h3><p class="hint">Teile das Spiel mit ihnen. Jeder öffnet es angemeldet in Claude auf dem eigenen Handy, dann taucht deine Runde dort in der Liste auf.</p><claude-share></claude-share></div></div></div>
 
-<div class="pg dim" id="pg-lobby"><div class="in"><div class="hd"><h2>Lobby</h2><button id="loB" data-back>Verlassen</button></div><div class="two"><div><div id="loP"></div><button id="loCar" style="width:100%;margin-top:6px">Auto wechseln</button></div><div id="loOpt"></div></div><div class="gr" id="loT" style="margin-top:14px"></div><div class="foot"><button class="go" id="loGo">Rennen starten</button></div></div></div>
+<div class="pg dim" id="pg-lobby"><div class="in"><div class="hd"><h2>Lobby</h2><button id="loB" data-back>Verlassen</button></div><div class="po" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>Code: <b id="loC" style="font-size:28px;letter-spacing:.12em;color:var(--yel);user-select:text;-webkit-user-select:text"></b></span><button id="loS">Einladen</button></div></div><div class="two"><div><div id="loP"></div><button id="loCar" style="width:100%;margin-top:6px">Auto wechseln</button></div><div id="loOpt"></div></div><div class="gr" id="loT" style="margin-top:14px"></div><div class="foot"><button class="go" id="loGo">Rennen starten</button></div></div></div>
 
 <div class="pg dim" id="pg-set"><div class="box"><div class="hd"><h2>Einstellungen</h2><button id="seB" data-back>Zurück</button></div><div id="seL"></div><button id="sePad" class="wd">Controller-Belegung</button><button id="seFull" class="wd">Vollbild im Querformat</button></div></div>
 <div class="pg dim" id="pg-pad"><div class="box"><div class="hd"><h2>Controller</h2><button id="pdB" data-back>Zurück</button></div><p class="hint" id="pdS"></p><div id="pdL"></div><button id="pdR" class="wd">Standard wiederherstellen</button></div></div>
@@ -141,6 +142,62 @@ claude-share{--claude-font-family:"Lilita One",sans-serif}
 <div id="load" class="show"><div id="loadT" class="o">Blockgas</div><div id="loadS">Autos werden zusammengesteckt …</div></div>
 <div id="waitN">Warte auf Mitspieler …</div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =====================================================================
+   Mehrspieler ohne Claude: Handy zu Handy über PeerJS (WebRTC).
+   Bildet den „room“-Kanal nach: join, peers, presence, leave.
+   Jeder ist mit jedem verbunden. Einer führt zusätzlich die Tür: er belegt
+   die Adresse mit dem Runden-Code und nennt Neuen die Adressen der anderen.
+   Geht er, übernimmt ein anderer die Tür.
+   ===================================================================== */
+window.P2PRoom=(pre,max)=>{
+  const AB='ABCDEFGHJKMNPQRSTUVWXYZ23456789',rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>AB[b%AB.length]).join(''),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const COPT={reliable:true,serialization:'json'};
+  let libP=null;
+  const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(Error('Skript'))};document.head.append(e)});
+  const lib=()=>libP||=(window.Peer?Promise.resolve():script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js').catch(()=>script('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'))).catch(e=>{libP=null;throw e});
+  // Peer öffnen; bricht nur die Vermittlung weg, neu anmelden (bestehende Verbindungen laufen weiter)
+  const mk=id=>new Promise((ok,no)=>{const p=new Peer(id),t=setTimeout(()=>{p.destroy();no(Error('timeout'))},12000);let up=false;
+    p.on('open',()=>{if(!up){up=true;clearTimeout(t);ok(p)}});p.on('error',e=>{if(!up){clearTimeout(t);p.destroy();no(e)}});
+    p.on('disconnected',()=>{const f=()=>{if(up&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}setTimeout(f,4000)}};setTimeout(f,1000)})});
+  async function join(code,host){
+    await lib();const door=pre+code,me=await mk(pre+'x'+rnd(16)),L=new Map(),pend=new Map(),tried=new Map();
+    let dir=null,dead=false,noDoor=0,claiming=false,mine=null,tick=0;
+    const okId=i=>typeof i==='string'&&i.startsWith(pre+'x')&&i.length===pre.length+17&&i!==me.id,open=()=>[...L.values()].filter(o=>o.c.open),ids=()=>open().map(o=>o.c.peer);
+    const send=(c,o)=>{try{if(c.open&&!(c.dataChannel&&c.dataChannel.bufferedAmount>2e5))c.send(o)}catch(e){}};
+    const add=c=>{const id=c.peer,o={c,pr:null,at:0,door:false,t:Date.now()},off=()=>{if(L.get(id)===o)L.delete(id)};const old=L.get(id);
+      // gleichzeitig angerufen: es gilt der Anruf mit der größeren Adresse
+      if(old&&(old.c.open||me.id>id)){c.on('open',()=>c.close());return}if(old)old.c.close();
+      L.set(id,o);c.on('open',()=>{gossip(c);if(mine)send(c,{p:mine})});c.on('close',off);c.on('error',off);c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed'){off();c.close()}});
+      c.on('data',d=>{if(L.get(id)!==o||!d||typeof d!=='object')return;if(d.p&&typeof d.p==='object'){o.pr=d.p;o.at=Date.now()}if(Array.isArray(d.m)){o.door=!!d.d;for(const i of d.m.slice(0,max))if(okId(i)&&!L.has(i)&&me.id>i)call(i)}})};
+    const call=i=>{const n=Date.now();if(dead||L.has(i)||L.size>=max-1||n-(tried.get(i)||0)<5000)return;tried.set(i,n);const c=me.connect(i,COPT);if(c)add(c)};
+    const gossip=c=>send(c,{m:ids(),d:dir?1:0});
+    me.on('connection',c=>{if(dead||!okId(c.peer)||L.size>=max-1){c.on('open',()=>c.close());return}add(c)});
+    me.on('error',()=>{});
+    // Tür: nennt Neuen, wer schon da ist
+    const claim=async()=>{const d=await mk(door);if(dead){d.destroy();return}dir=d;d.on('error',e=>{if(e.type==='unavailable-id'||e.type==='invalid-id'){d.destroy();if(dir===d)dir=null}});
+      d.on('connection',c=>c.on('open',()=>{const n=Date.now();for(const[i,t]of pend)if(n-t>8000||L.has(i))pend.delete(i);const l=[...new Set([me.id,...ids(),...pend.keys()])].filter(i=>i!==c.peer);
+        if(l.length>=max)send(c,{full:1});else{if(okId(c.peer))pend.set(c.peer,n);send(c,{l})}setTimeout(()=>c.close(),1500)}))};
+    const knock=()=>new Promise((ok,no)=>{const c=me.connect(door,COPT);let t=0;const end=(f,v)=>{clearTimeout(t);me.off('error',er);f(v)},er=e=>{if(e.type==='peer-unavailable'&&!String(e.message).includes(door))return;end(no,Error(e.type==='peer-unavailable'?'gone':'net'))};
+      t=setTimeout(()=>end(no,Error('net')),12000);me.on('error',er);c.on('data',d=>{if(d&&d.full)end(no,Error('full'));else if(d&&Array.isArray(d.l))end(ok,d.l.filter(okId).slice(0,max));c.close()})});
+    try{
+      if(host)await claim();
+      else{let l=null;for(let k=0;!l;k++)try{l=await knock()}catch(e){if(k>=1||e.message==='full')throw e;await wait(1500)}
+        l.forEach(call);for(let k=0;k<100&&!(open().length&&(k>=40||open().length>=l.length));k++)await wait(100);if(!open().length)throw Error('net')}
+    }catch(e){dead=true;me.destroy();if(dir)dir.destroy();throw e}
+    const iv=setInterval(()=>{tick++;for(const[i,o]of L)if(!o.c.open&&Date.now()-o.t>15000){L.delete(i);o.c.close()}if(tick%3===0)for(const o of open())gossip(o.c);
+      // Tür verwaist? Nach kurzer, zufälliger Pause übernehmen
+      if(dir||claiming||open().some(o=>o.door)){noDoor=0;return}if(!noDoor)noDoor=Date.now()+4000+Math.random()*4000;else if(Date.now()>noDoor){noDoor=0;claiming=true;claim().catch(()=>{}).finally(()=>{claiming=false;for(const o of open())gossip(o.c)})}},1000);
+    const bye=()=>{if(dead)return;dead=true;clearInterval(iv);removeEventListener('pagehide',bye);if(dir)dir.destroy();me.destroy();L.clear()};addEventListener('pagehide',bye);
+    return{peers:()=>[{peer:me.id,sameTab:true,kind:'viewer',presence:mine,updatedAt:Date.now()},...open().map(o=>({peer:o.c.peer,sameTab:false,kind:'viewer',presence:o.pr,updatedAt:o.at}))],
+      presence:async p=>{mine=p;for(const o of open())send(o.c,{p})},leave:async()=>bye(),connected:()=>!dead}}
+  const url=new URL(location.href),inv=(url.searchParams.get('runde')||'').toUpperCase();
+  const lob={p2p:true,connected:()=>true,peers:()=>[],presence:async()=>{},join,code:()=>rnd(5),clean:s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5),ok:s=>/^[A-Z0-9]{5}$/.test(s),invite:/^[A-Z0-9]{5}$/.test(inv)?inv:'',
+    why:e=>({gone:'Diese Runde gibt es nicht (mehr). Stimmt der Code?',full:'Die Runde ist schon voll.'})[e&&e.message]||'Keine Verbindung. Prüf das Internet und versuch es noch mal.',
+    link:c=>location.origin+location.pathname+'?runde='+c,
+    async share(c,title){const u=lob.link(c);if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title,text:'Spiel mit! Code: '+c,url:u})}catch(e){}return''}try{await navigator.clipboard.writeText(u);return'Link kopiert'}catch(e){return'Code: '+c}}};
+  return lob};
+</script>
 <script>
 {
 /* =====================================================================
@@ -1626,7 +1683,8 @@ click('bPause',()=>pause(true));click('pzGo',()=>pause(false));click('pzRe',()=>
 click('resGo',()=>{document.body.classList.remove('fin');resNext()});click('resOut',()=>toMenu());click('podGo',()=>toMenu());
 
 /* =====================================================================
-   Mehrspieler über den „room“-Kanal der Claude-Seite.
+   Mehrspieler über den „room“-Kanal der Claude-Seite,
+   außerhalb von Claude über den Nachbau P2PRoom (oben).
    Jeder rechnet sein eigenes Auto und schickt es als Presence (s).
    Der Gastgeber rechnet zusätzlich alle NPCs (b), gibt die Rennuhr vor (rt)
    und legt das Rennen fest (g). Ereignisse (e) tragen laufende Nummern.
@@ -1645,14 +1703,14 @@ function readG(g){if(!g||typeof g!=='object'||!nn(g.id)||!TRACKS[g.track]||!CUPS
   return{id:g.id,st:['lobby','load','run','res'].includes(g.st)?g.st:'lobby',mode:g.mode==='gp'?'gp':'single',track:g.track,cup:g.cup,ix:clamp(g.ix|0,0,3),cls:g.cls,laps:clamp(g.laps|0,1,9),size:clamp(g.size|0,1,12),rs,res}}
 
 /* ---------- Verbinden ---------- */
-async function nInit(){const c=window.claude;if(!c||!c.use){NET.err='no';return}
+async function nInit(){const c=window.claude;if(!c||!c.use){if(/^https?:$/.test(location.protocol)){NET.lob=P2PRoom('blockgas-r1-',8);document.body.classList.add('p2p');$('mpC').value=NET.lob.invite}else NET.err='no';return}
   try{const r=await c.use('room');if(!r){NET.err='no';mpIf();return}NET.lob=r;r.onConnection(()=>mpIf(),e=>{NET.err=e&&e.code||'no';NET.lob=null;mpIf()})}catch(e){NET.err='no'}mpIf()}
-async function netJoin(code,host){if(!NET.lob||NET.joining)return;NET.joining=true;$('mpSt').textContent='Trete bei …';
-  try{const r=await NET.lob.join(code),now=performance.now();Object.assign(NET,{R:r,code,host,hostId:'',peers:new Map(),g:host?nDefG():null,gid:0,ready:0,seq:0,ring:[],t0:host?1:Date.now(),c:0,joinT:now,grace:now+3500,clk:null,noHost:0,lastF:now,sendT:0});
+async function netJoin(code,host){if(!NET.lob||NET.joining)return;let msg='';NET.joining=true;$('mpSt').textContent=host?'Öffne Runde …':'Trete bei …';mpIf();
+  try{const r=await NET.lob.join(code,host),now=performance.now();Object.assign(NET,{R:r,code,host,hostId:'',peers:new Map(),g:host?nDefG():null,gid:0,ready:0,seq:0,ring:[],t0:host?1:Date.now(),c:0,joinT:now,grace:now+3500,clk:null,noHost:0,lastF:now,sendT:0});
     const self=()=>r.peers().find(p=>p.sameTab);for(let i=0;i<40&&!self();i++)await sleep(100);const s=self();NET.sid=nSid(s?s.peer:Math.random().toString(36).slice(2));NETID=NET.sid.slice(-4);
     if(!host){await sleep(700);const o=r.peers().filter(p=>!p.sameTab&&p.presence&&nn(p.presence.tk)),us=new Set(o.map(p=>p.presence.c));let c=0;while(us.has(c)&&c<7)c++;NET.c=c;NET.t0=Math.max(1,...o.map(p=>nn(p.presence.t0)?p.presence.t0:0))+1+Math.random()}
-    openLobby()}
-  catch(e){NET.R=null;$('mpSt').textContent='Beitreten hat nicht geklappt. Versuch es noch mal.'}finally{NET.joining=false}}
+    if(!NET.gid)openLobby()}
+  catch(e){NET.R=null;msg=NET.lob&&NET.lob.p2p?NET.lob.why(e):'Beitreten hat nicht geklappt. Versuch es noch mal.'}finally{NET.joining=false;NET.msg=msg;mpIf()}}
 function netLeave(){const r=NET.R;NET.R=null;NETID='';if(r)r.leave().catch(()=>{});nPres(NET.lob,{hst:null});Object.assign(NET,{host:false,g:null,gid:0,ready:0});NET.peers.clear()}
 
 /* ---------- Senden ---------- */
@@ -1730,17 +1788,21 @@ function backToLobby(){if(NET.host){NET.g={...NET.g,st:'lobby',ix:0,rs:[],res:nu
 /* ---------- Lobby ---------- */
 const nHtml=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
 function mpIf(){if(UI.open==='mp')renderMp()}
-function openMp(){$('mpN').value=SEL.name;open('mp');renderMp()}
+function openMp(){NET.msg='';$('mpN').value=SEL.name;open('mp');renderMp()}
 $('mpN').addEventListener('input',e=>{SEL.name=ncl(e.target.value);save()});
-function renderMp(){const ok=NET.lob&&NET.lob.connected();if(!NET.joining)$('mpSt').textContent=NET.err?'Mehrspieler geht nur, wenn das Spiel angemeldet in Claude geöffnet ist.':ok?'Verbunden. Mitspieler öffnen dasselbe Spiel auf ihrem Handy.':'Verbinde …';$('mpNew').disabled=!ok;const L=[];
+function renderMp(){const ok=NET.lob&&NET.lob.connected();if(!NET.joining)$('mpSt').textContent=NET.err?'Mehrspieler geht nur, wenn das Spiel angemeldet in Claude geöffnet ist.':NET.msg?NET.msg:ok?(NET.lob.p2p?'Mach eine Runde auf oder gib den Code von einem Freund ein.':'Verbunden. Mitspieler öffnen dasselbe Spiel auf ihrem Handy.'):'Verbinde …';$('mpNew').disabled=!ok||NET.joining;$('mpJ').disabled=!ok||NET.joining;const L=[];
   if(ok)for(const p of NET.lob.peers()){const h=p.presence&&p.presence.hst;if(p.sameTab||!h||typeof h!=='object'||!/^bg-[a-z0-9]{4,8}$/.test(h.r)||Date.now()-p.updatedAt>20000)continue;L.push(`<button class="tg on" data-r="${h.r}"><span>${esc(ncl(h.n))}<small>${clamp(h.p|0,1,99)} Spieler${h.s?' · Rennen läuft':''}</small></span><b>Beitreten</b></button>`)}
   nHtml('mpL',L.join('')||`<p class="hint">${ok?'Gerade keine offene Runde. Mach eine auf!':'…'}</p>`)}
-click('mpNew',()=>netJoin('bg-'+Math.random().toString(36).slice(2,8),true));
+click('mpNew',()=>netJoin(NET.lob.p2p?NET.lob.code():'bg-'+Math.random().toString(36).slice(2,8),true));
+$('mpC').addEventListener('input',e=>{e.target.value=NET.lob&&NET.lob.p2p?NET.lob.clean(e.target.value):''});
+const mpCode=()=>{const c=$('mpC').value;if(!NET.lob||!NET.lob.p2p)return;if(NET.lob.ok(c))netJoin(c,false);else{NET.msg='Der Code hat 5 Zeichen.';mpIf()}};
+click('mpJ',mpCode);$('mpC').addEventListener('keydown',e=>{if(e.key==='Enter'){SFX.init();mpCode()}});
+click('loS',async()=>{const t=await NET.lob.share(NET.code,'Blockgas');if(t)toast(t)});
 $('mpL').addEventListener('click',e=>{const b=e.target.closest('button');if(b){SFX.init();netJoin(b.dataset.r,false)}});
 function openLobby(){if(!NET.R)return;open('lobby');for(const id of['loP','loOpt','loT'])$(id)._h=null;renderLobby()}
 function hSet(p){if(!NET.host||!NET.g)return;NET.g={...NET.g,...p};renderLobby()}
 function renderLobby(){const g=NET.g;if(!NET.R)return;const L=[{me:1,name:SEL.name,kind:SEL.kind,skin:SEL.skin,c:NET.c,h:NET.host}].concat(nHum().map(P=>({name:P.name,kind:P.kind,skin:P.skin,c:P.c,h:P.sid===NET.hostId})));
-  nHtml('loP',L.map(p=>`<div class="rw" style="--pc:${PCOL[p.c]}"><b class="dot"></b><img alt="" src="${thumb(p.kind,p.skin)}"><span>${esc(p.name)}${p.me?' (du)':''}</span><small>${p.h?'Gastgeber':''}</small></div>`).join(''));if(!g){$('loGo').disabled=true;$('loGo').textContent='Verbinde …';return}
+  $('loC').textContent=NET.lob&&NET.lob.p2p?NET.code:'';nHtml('loP',L.map(p=>`<div class="rw" style="--pc:${PCOL[p.c]}"><b class="dot"></b><img alt="" src="${thumb(p.kind,p.skin)}"><span>${esc(p.name)}${p.me?' (du)':''}</span><small>${p.h?'Gastgeber':''}</small></div>`).join(''));if(!g){$('loGo').disabled=true;$('loGo').textContent='Verbinde …';return}
   const S=(k,it,cur)=>`<div class="seg" data-s="${k}">${it.map(([v,t])=>`<button data-v="${v}" class="${String(v)===String(cur)?'on':''}"${NET.host?'':' disabled'}>${t}</button>`).join('')}</div>`;
   nHtml('loOpt',S('mode',[['single','Einzelrennen'],['gp','Grand Prix']],g.mode)+S('cls',CLASSES.map((c,i)=>[i,c.name]),g.cls)+S('size',[[1,'Ohne NPCs'],[6,'6 Autos'],[8,'8 Autos'],[12,'12 Autos']],g.size)+(g.mode==='gp'?'':S('laps',[[2,'2 Runden'],[3,'3 Runden'],[5,'5 Runden']],g.laps)));
   nHtml('loT',g.mode==='gp'?Object.keys(CUPS).map(k=>`<button data-c="${k}" class="cup${g.cup===k?' on':''}"><div>${CUPS[k].tr.map(x=>`<img alt="" src="${trackImg(x)}">`).join('')}</div><span>${CUPS[k].name}</span></button>`).join(''):Object.keys(TRACKS).map(k=>card(k,k===g.track)).join(''));
@@ -1753,7 +1815,7 @@ click('loGo',()=>{if(NET.host&&NET.g.st==='lobby')hostGo()});click('loCar',()=>{
 applySet();gfx();renderMe();UI.back='menu';nInit();
 if(!UI.open)open('menu');
 const fontP=document.fonts&&document.fonts.load?Promise.race([document.fonts.load('40px "Lilita One"'),sleep(1500)]).catch(()=>{}):Promise.resolve();
-fontP.then(()=>startDemo()).then(()=>{if(!RC.spec||RC.spec.mode==='demo')open('menu');requestAnimationFrame(frame)}).catch(e=>{console.error(e);$('loadS').textContent='Konnte nicht laden: '+e.message});
+fontP.then(()=>startDemo()).then(()=>{if(!RC.spec||RC.spec.mode==='demo'){if(NET.lob&&NET.lob.invite)openMp();else if(!UI.open||UI.open==='menu')open('menu')}requestAnimationFrame(frame)}).catch(e=>{console.error(e);$('loadS').textContent='Konnte nicht laden: '+e.message});
 window.blockgas={HITS,kartInfo,thumb,world:()=>world,decoNames:()=>g=>Object.keys(decoGeo).find(k=>decoGeo[k]===g&&!['fass','rohr','krabbe','brocken','schneeball','glut','komet','birne'].includes(k)),hitCarS:hitCar,ITEMS,RC,NET,UI,SEL,SET,IN,TRACKS,THEMES,CARS,tick,startRace,startDemo,startSingle,setupRace,npcList,meSpec,useItem,hitCar,GP,renderer,scene,cam,REC,CM,showResult,simStep,botInput,groundAt,locate,GR,open,CLASSES};
 }
 </script>
